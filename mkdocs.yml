@@ -93,15 +93,19 @@ nav:
     - La unidad: ut1/index.md
     - RA1 y criterios de evaluación: ut1/ra1.md
     - Preparar el entorno: ut1/entorno.md
-    - 1.1 Del problema al análisis: ut1/problema.md
-    - 1.2 Fundamentos para tratar datos: ut1/fundamentos.md
-    - 1.3 Conocer y preparar las fuentes: ut1/fuentes.md
-    - 1.4 Procesar con Spark: ut1/spark.md
-    - 1.5 Integrar y relacionar datos: ut1/integracion.md
-    - 1.6 Extraer información: ut1/analisis.md
-    - 1.7 Datos que siguen llegando: ut1/streaming.md
-    - 1.8 Coste, calidad y elección: ut1/coste-calidad.md
-    - Práctica integradora: ut1/practica.md
+    - 1.1 Del dato al problema de análisis: ut1/problema.md
+    - 1.2 Fundamentos matemáticos y algorítmicos: ut1/fundamentos.md
+    - 1.3 Planificación del proyecto de análisis: ut1/planificacion.md
+    - 1.4 Fuentes y extracción de información: ut1/fuentes.md
+    - 1.5 Preparación y calidad de datos: ut1/preproceso.md
+    - 1.6 Integración de datos: ut1/integracion.md
+    - 1.7 Procesamiento distribuido con Spark: ut1/spark.md
+    - 1.8 Transformaciones a escala: ut1/transformaciones-escala.md
+    - 1.9 Extracción automática de información: ut1/analisis.md
+    - 1.10 Procesamiento de datos en tiempo real: ut1/streaming.md
+    - 1.11 Coste, calidad y eficiencia: ut1/coste-calidad.md
+    - 1.12 Laboratorio AWS S3–Glue–Athena: ut1/aws-s3-glue-athena.md
+    - 1.13 Práctica integradora RA1: ut1/practica.md
     - Autoevaluación: ut1/autoevaluacion.md
     - Continuidad con BDA y SBD: ut1/continuidad.md
     - Fuentes y atribución: ut1/referencias.md

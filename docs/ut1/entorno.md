@@ -46,8 +46,40 @@ Spark escribe **directorios con ficheros `part-*`**, no un único archivo con el
 
 - Java no encontrado: revisa Java 17 y `JAVA_HOME` con el profesor.
 - Módulo `pyspark` no encontrado: comprueba que has activado el entorno.
+- `PYTHON_VERSION_MISMATCH`: los procesos de Spark deben usar la misma versión de Python. Activa el entorno antes de abrir PySpark; si persiste, configura `PYSPARK_PYTHON` con la ruta al Python de ese entorno antes de iniciar la sesión.
 - Ruta existente: elige otra salida.
 - Un control de calidad detiene el proceso: lee el mensaje; no elimines el control para conseguir una salida.
 - Falta de memoria: reduce `--copias` y registra el límite. No lleves todas las filas al programa con `collect()`.
 
 Los [fundamentos](fundamentos.md) y `referencia.py` pueden trabajarse con Python estándar. El ensayo completo requiere Java y PySpark.
+
+## Apoyo auxiliar: Docker en una página
+
+**CE:** apoyo instrumental a la ejecución; Docker no es contenido curricular evaluable de RA1. **Al terminar:** podrás abrir y detener el entorno que proporcione el profesor e identificar sus componentes.
+
+| Concepto | Significado práctico |
+| --- | --- |
+| Imagen | Plantilla con programas y dependencias |
+| Contenedor | Instancia ejecutándose a partir de una imagen |
+| Servicio | Componente declarado en el archivo Compose |
+| Volumen | Datos persistentes asociados al entorno |
+| Red | Comunicación entre componentes |
+
+Esta chuleta requiere un archivo `compose.yml` facilitado por el aula. El paquete actual utiliza Python/Java local y no incluye Compose: no ejecutes estos comandos esperando que creen un entorno por sí solos. Desde la carpeta del Compose docente:
+
+```bash
+docker compose up -d
+docker compose ps
+docker compose logs --tail=50
+docker compose exec NOMBRE_SERVICIO sh
+docker compose down
+```
+
+Sustituye `NOMBRE_SERVICIO` por el que muestre `ps`. `up -d` inicia en segundo plano; `ps` muestra servicios; `logs` ayuda a leer una incidencia; `exec` abre una shell dentro del servicio; `down` retira los contenedores y redes del proyecto. No añadas `-v` si quieres conservar los volúmenes. Para contenedores individuales existen `docker ps`, `docker logs NOMBRE_CONTENEDOR` y `docker exec -it NOMBRE_CONTENEDOR sh`.
+
+La configuración de Hadoop, HDFS/YARN, replicación y monitorización queda en BDA. Consulta la [referencia de Docker Compose](https://docs.docker.com/reference/cli/docker/compose/) cuando necesites interpretar una opción.
+
+!!! example "Comprobación de entorno"
+    Si usas Docker, identifica el servicio donde ejecutarías Python y la ruta persistente de trabajo del Compose docente. Comprueba que los resultados siguen accesibles tras detenerlo. Si trabajas localmente, registra versiones y ejecuta la muestra: no necesitas instalar Docker para acreditar RA1.
+
+Para las introducciones con pandas se necesita también pandas en el entorno Python (`python -m pip install pandas`); registra la versión utilizada. Los ejemplos nuevos de ventanas, opiniones y AWS están en sus páginas y no modifican el ZIP original.

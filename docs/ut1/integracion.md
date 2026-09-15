@@ -1,13 +1,59 @@
 ---
-title: "1.5. Integrar fuentes y relacionar datos"
+title: "1.6. Integración de datos"
 tags: [SBD, RA1]
 ---
 
-# 1.5. Integrar fuentes y relacionar datos
+# 1.6. Integración de datos
+
+**CE que se trabajan:** c, d, f. Consulta el [texto oficial](ra1.md).
+
+**Al terminar:** elegir claves y joins, anticipar cardinalidades y comprobar el conjunto integrado.
+
+## Construir primero el conjunto en pandas
+
+Integrar es combinar registros que describen realidades compatibles. Define **clave**, **granularidad** (qué cuenta una fila), **cardinalidad** (cuántas correspondencias puede haber) y **semántica** (unidad, periodo y significado). Un identificador numérico en dos sistemas no garantiza que represente el mismo hotel.
+
+| Operación | Pregunta | Efecto esperado |
+| --- | --- | --- |
+| `concat` / `unionByName` | ¿Añadir más reservas del mismo contrato? | Apila filas; puede introducir duplicados |
+| `inner` | ¿Conservar solo correspondencias? | Pierde registros sin pareja |
+| `left` | ¿Enriquecer todas las reservas? | Conserva las de la izquierda, pero puede multiplicarlas |
+| `left_anti` en Spark | ¿Qué reservas no encuentran hotel? | Devuelve las huérfanas |
+
+Tras [preparar el entorno](entorno.md) y generar `datos/`, ejecuta en Python con pandas:
+
+```python
+import pandas as pd
+reservas = pd.read_csv("datos/reservas.csv")
+hoteles = pd.read_csv("datos/hoteles.csv")
+assert reservas["id_reserva"].is_unique
+assert hoteles["id_hotel"].notna().all() and hoteles["id_hotel"].is_unique
+assert reservas["id_hotel"].notna().all()
+unidas = reservas.merge(hoteles, on="id_hotel", how="left",
+                        validate="many_to_one", indicator=True)
+assert unidas["_merge"].eq("both").all(), "Hotel desconocido"
+assert len(unidas) == len(reservas)
+assert round(unidas["importe"].sum(), 2) == round(reservas["importe"].sum(), 2)
+print(unidas.drop(columns="_merge"))
+
+# Dos lotes disjuntos: apilar, no relacionar columnas.
+lotes = pd.concat([reservas.iloc[:3], reservas.iloc[3:]], ignore_index=True)
+assert len(lotes) == 6 and lotes["id_reserva"].is_unique
+```
+
+`validate="many_to_one"` detiene el join si el catálogo no es único. pandas puede emparejar claves nulas entre sí, a diferencia de un join SQL por igualdad; por eso las claves obligatorias se validan antes. Consulta la [documentación de combinaciones de pandas](https://pandas.pydata.org/docs/user_guide/merging.html).
+
+Si una fuente aporta `"01"` y otra `1`, decide según contrato: ¿es el mismo identificador o un código con ceros significativos? No fuerces la conversión sin documentarlo. Alinea moneda, zona horaria, nombres y periodo. Si ambos lados contienen `fecha`, renombra como `fecha_reserva` y `fecha_evento`; un sufijo automático no explica su significado.
+
+### Cardinalidad y control de multiplicación
+
+Si una clave aparece n veces a la izquierda y m a la derecha, el join genera n × m pares para esa clave. Dos reservas de un hotel y dos filas de catálogo producen cuatro filas. Un `left` no garantiza preservar el recuento original. En una relación muchos-a-muchos, agrega antes o construye una tabla de relación explícita según la pregunta.
+
+Los siguientes ejemplos son la continuación con Spark después de [1.7](spark.md): primero entendemos la relación en pandas y después la ejecutamos a escala.
 
 ## El join tiene consecuencias
 
-En la sesión de [1.4](spark.md), carga el catálogo:
+En la sesión de [Spark](spark.md), carga el catálogo:
 
 ```python
 h = spark.read.schema('id_hotel int, hotel string, localidad string').option('header', True).csv('datos/hoteles.csv')
@@ -58,3 +104,37 @@ Extensión guiada en `mongosh`: `db.hoteles.aggregate([{$project: {_id: 0, id_ho
 ## Tarea para practicar en clase
 
 Predice el resultado de unir reservas con **todos** los eventos antes de resumir. En el conjunto pequeño aparecerán ocho filas y el total inflado será 2 040 euros. Explica de dónde vienen los 380 euros adicionales y corrige el orden del proceso.
+
+## Añadir opiniones sin cambiar la unidad de análisis
+
+El paquete original conserva reservas, hoteles y eventos. Para ampliar el proyecto, crea un fichero nuevo `datos/opiniones.json` con este contenido sintético (una lista JSON, no JSONL):
+
+```json
+[
+  {"id_opinion": 1, "id_hotel": 1, "puntuacion": 4, "texto": "Buena atención"},
+  {"id_opinion": 2, "id_hotel": 1, "puntuacion": 2, "texto": "Espera prolongada"},
+  {"id_opinion": 3, "id_hotel": 2, "puntuacion": 5, "texto": "Buena atención y ubicación"}
+]
+```
+
+```python
+opiniones = spark.read.schema(
+    "id_opinion long, id_hotel int, puntuacion int, texto string"
+).option("multiLine", True).json("datos/opiniones.json")
+assert opiniones.filter("id_opinion IS NULL OR id_hotel IS NULL OR puntuacion IS NULL OR puntuacion < 1 OR puntuacion > 5").count() == 0
+assert opiniones.groupBy("id_opinion").count().filter("count > 1").count() == 0
+assert opiniones.join(h, "id_hotel", "left_anti").count() == 0
+por_hotel = opiniones.groupBy("id_hotel").agg(
+    F.count("*").alias("n_opiniones"),
+    F.avg("puntuacion").alias("puntuacion_media")
+)
+integrado_opiniones = integrado.join(por_hotel, "id_hotel", "left")
+assert integrado_opiniones.count() == integrado.count()
+```
+
+La media de Laredo es 3 y la de Potes 5. Estas características describen al hotel, no la opinión individual de quien hizo cada reserva. No sumes `n_opiniones` sobre las reservas: repetirías las mismas opiniones. Una media global de opiniones se calcula sobre opiniones o ponderando por sus recuentos, no sobre el dataset de reservas.
+
+!!! example "Comprobación adicional"
+    Duplica un hotel con otra localidad. Debe fallar la validación del catálogo antes del join. Añade después una opinión a un hotel inexistente: debe detectarse como huérfana. Dibuja la granularidad antes y después de resumir opiniones y eventos.
+
+La salida integrada conservará una fila por reserva, atributos del hotel, bandera de cancelación y contexto de opiniones. El diccionario debe indicar qué columnas son aditivas y cuáles no.
